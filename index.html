@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="モバイル端末の更新・復元で表示されるエラーコードの原因と対処法を調べられる非公式の検索ツールです。">
+<meta name="format-detection" content="telephone=no">
+<title>エラーコード検索｜モバイル端末の更新・復元</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F5F5F7;
+  --card: #FFFFFF;
+  --text: #1D1D1F;
+  --sub: #6E6E73;
+  --accent: #0071E3;
+  --line: #E3E3E8;
+  /* カテゴリ色（tone）：文字色 / 淡い背景 */
+  --blue: #0062C4;   --blue-bg: #E8F2FD;
+  --amber: #8A5700;  --amber-bg: #FFF3DA;
+  --red: #C0271D;    --red-bg: #FDECEA;
+  --green: #23713A;  --green-bg: #E7F5EB;
+  --shadow: 0 1px 2px rgba(29,29,31,.04), 0 8px 28px rgba(29,29,31,.05);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+[hidden] { display: none !important; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 3px solid rgba(0,113,227,.45); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- 全体レイアウト ---------- */
+.page {
+  max-width: 680px; min-height: 100vh; min-height: 100svh; margin: 0 auto;
+  padding: 32px max(20px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  display: flex; flex-direction: column;
+}
+main { margin: auto 0; }                       /* 初期表示：画面中央 */
+.has-result main { margin: 0 0 auto; }         /* 結果表示中：上に寄せる */
+
+.intro { text-align: center; margin-bottom: 32px; }
+.intro h1 { font-size: clamp(1.75rem, 7vw, 2.75rem); line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+.intro p { color: var(--sub); margin-top: 12px; }
+.has-result .intro { margin-bottom: 16px; }
+.has-result .intro h1 { font-size: 1.125rem; }
+.has-result .intro p { display: none; }
+
+/* ---------- 検索窓 ---------- */
+.search { position: relative; z-index: 5; }
+.box {
+  display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 8px 0 20px;
+  background: var(--card); border: 2px solid transparent; border-radius: 20px; box-shadow: var(--shadow);
+  transition: border-color .15s;
+}
+.box:focus-within { border-color: var(--accent); }
+.box > svg { color: var(--sub); }
+.box input {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
+  font-size: 1.1875rem; appearance: none; -webkit-appearance: none;
+}
+.box input::placeholder { color: var(--sub); opacity: 1; }
+.box input::-webkit-search-cancel-button { display: none; }
+.icon-btn {
+  width: 44px; height: 44px; display: grid; place-items: center; flex: none;
+  border: 0; border-radius: 12px; background: transparent; color: var(--sub);
+}
+.icon-btn:active { background: var(--bg); }
+
+/* 候補リスト */
+.suggest {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0; padding: 8px;
+  max-height: min(380px, 52vh); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border-radius: 18px; box-shadow: 0 2px 6px rgba(29,29,31,.06), 0 18px 48px rgba(29,29,31,.16);
+}
+.row {
+  width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 8px 12px;
+  text-align: left; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+}
+.row .num { flex: none; width: 3.4em; font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.row .ttl { flex: 1; min-width: 0; line-height: 1.45; font-size: .9375rem; }
+.row .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tone); flex: none; }
+.row.on { background: #EAF3FD; }
+@media (hover: hover) { .row:hover { background: #EAF3FD; } }
+.none { padding: 12px; color: var(--sub); font-size: .9375rem; }
+
+/* ---------- チップ・履歴 ---------- */
+.group { margin-top: 32px; }
+.group-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.group h2 { font-size: .9375rem; font-weight: 600; color: var(--sub); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  min-width: 60px; min-height: 46px; padding: 0 18px; border: 1px solid var(--line); border-radius: 23px;
+  background: var(--card); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.chip:active { background: #EAF3FD; }
+@media (hover: hover) { .chip:hover { border-color: var(--accent); color: var(--accent); } }
+.text-btn {
+  min-height: 44px; padding: 0 8px; margin-right: -8px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--accent); font-size: .9375rem;
+}
+
+/* ---------- 結果カード ---------- */
+.result { scroll-margin-top: 16px; outline: 0; }
+.card {
+  margin-top: 20px; padding: 28px; background: var(--card); border-radius: 20px; box-shadow: var(--shadow);
+  animation: open .32s cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes open { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.tone-blue  { --tone: var(--blue);  --tone-bg: var(--blue-bg); }
+.tone-amber { --tone: var(--amber); --tone-bg: var(--amber-bg); }
+.tone-red   { --tone: var(--red);   --tone-bg: var(--red-bg); }
+.tone-green { --tone: var(--green); --tone-bg: var(--green-bg); }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.code { font-size: clamp(3rem, 15vw, 4.25rem); line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.badge { padding: 5px 12px; border-radius: 8px; background: var(--tone-bg); color: var(--tone); font-size: .875rem; font-weight: 600; }
+.card .title { margin-top: 16px; font-size: 1.3125rem; line-height: 1.45; font-weight: 700; }
+.summary { margin-top: 8px; }
+
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+.fact { padding: 14px 16px; border-radius: 14px; background: var(--bg); }
+.fact .k { display: block; font-size: .8125rem; color: var(--sub); }
+.fact .v { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 1.125rem; font-weight: 700; }
+.meter { display: flex; gap: 4px; }
+.meter i { width: 18px; height: 8px; border-radius: 4px; background: #D5D5DB; }
+.meter i.f { background: currentColor; }
+.lv1 { color: var(--green); } .lv2 { color: var(--amber); } .lv3 { color: var(--red); }
+.risk-note { margin-top: 10px; font-size: .875rem; line-height: 1.6; color: var(--sub); }
+
+.sec { margin-top: 32px; }
+.sec h3 { font-size: 1.0625rem; font-weight: 700; }
+.causes { margin-top: 10px; display: grid; gap: 8px; }
+.causes li { position: relative; padding-left: 20px; }
+.causes li::before { content: ""; position: absolute; left: 4px; top: .72em; width: 6px; height: 6px; border-radius: 50%; background: #A9A9B0; }
+
+.prog-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.prog-head span { font-size: .875rem; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 8px; margin: 12px 0 8px; border-radius: 4px; background: #E8E8ED; overflow: hidden; }
+.bar b { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .3s ease; }
+.steps li + li { border-top: 1px solid var(--line); }
+.step { display: flex; gap: 14px; min-height: 56px; padding: 15px 0; cursor: pointer; touch-action: manipulation; }
+.step input { position: absolute; opacity: 0; width: 26px; height: 26px; margin: 0; }
+.tick {
+  width: 26px; height: 26px; margin-top: 1px; display: grid; place-items: center; flex: none;
+  border: 2px solid #A0A0A7; border-radius: 8px; color: transparent; transition: background .15s, border-color .15s;
+}
+.step input:checked + .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
+.step input:focus-visible + .tick { outline: 3px solid rgba(0,113,227,.45); outline-offset: 2px; }
+.step .txt { flex: 1; transition: opacity .2s; }
+.step input:checked ~ .txt { text-decoration: line-through; opacity: .5; }
+.after { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: .9375rem; }
+
+.callout { display: flex; gap: 14px; margin-top: 24px; padding: 18px; border-radius: 16px; background: var(--red-bg); }
+.callout svg { color: var(--red); margin-top: 2px; }
+.callout h3 { font-size: 1rem; }
+.callout p { margin-top: 4px; font-size: .9375rem; }
+
+.list-card { padding: 24px 16px 12px; }
+.list-card h2 { padding: 0 12px 8px; font-size: 1.125rem; line-height: 1.5; }
+.empty h2 { font-size: 1.25rem; line-height: 1.5; }
+.empty > p { margin-top: 8px; }
+.empty .chips { margin-top: 12px; }
+
+footer { margin-top: 48px; font-size: .8125rem; line-height: 1.7; color: var(--sub); text-align: center; }
+
+@media (max-width: 420px) {
+  .card { padding: 24px 20px; }
+  .list-card { padding: 22px 8px 8px; }
+  .fact { padding: 12px 14px; }
+  .meter i { width: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <main>
+    <header class="intro">
+      <h1>エラーコード検索</h1>
+      <p>番号か症状から、対処法を調べられます。</p>
+    </header>
+
+    <form class="search" id="form" role="search" autocomplete="off">
+      <div class="box">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" enterkeyhint="search" placeholder="例：4013、起動しない"
+               aria-label="エラーコードまたは症状" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list"
+               autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="icon-btn" id="clear" aria-label="入力と結果を消す" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="suggest" id="suggest" role="listbox" aria-label="候補" hidden></div>
+    </form>
+
+    <section class="result" id="result" tabindex="-1" aria-label="検索結果"></section>
+    <p class="sr" id="live" role="status"></p>
+
+    <section class="group" aria-labelledby="popular-h">
+      <div class="group-head"><h2 id="popular-h">よく検索される番号</h2></div>
+      <div class="chips" id="popular"></div>
+    </section>
+
+    <section class="group" id="history" aria-labelledby="history-h" hidden>
+      <div class="group-head">
+        <h2 id="history-h">最近調べた番号</h2>
+        <button type="button" class="text-btn" id="history-clear">履歴を消す</button>
+      </div>
+      <div class="chips" id="history-list"></div>
+    </section>
+  </main>
+
+  <footer>メーカーとは関係のない非公式の参考情報です。端末の機種や状態によって、原因や対処法が異なる場合があります。</footer>
+</div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+ * 1. データ定義（追加・編集はこのブロックだけでOK）
+ * =====================================================================
+ *
+ * ■ CATEGORIES … カテゴリ名と色の対応表
+ *    tone は "blue" | "amber" | "red" | "green" のいずれか。
+ *
+ * ■ ERROR_CODES … エラーコード本体。1件 = 1オブジェクト
+ *    code       : 番号（文字列。マイナスは半角 "-1" の形）※重複不可
+ *    title      : 短い要約タイトル
+ *    category   : CATEGORIES に登録したカテゴリ名
+ *    severity   : 深刻度 "low" | "medium" | "high"
+ *    dataRisk   : データ消失リスク "低" | "中" | "高"
+ *    summary    : 1〜2行の平易な解説
+ *    causes     : 考えられる原因（2〜4点）
+ *    steps      : 対処ステップ（手軽に試せる順）
+ *    escalation : 修理・サポート相談の目安
+ *    keywords   : 症状から逆引きするための言葉
+ *
+ * ■ 追加のしかた
+ *    既存の { ... }, を1件コピーして書き換えるだけで、検索・候補・
+ *    逆引きに自動で反映されます。並び順は番号順でなくても構いません。
+ *
+ * ■ 執筆上の注意
+ *    ・特定の企業名、製品名、サービス名は書かない。
+ *    ・「更新」＝データを残して入れ直す操作、
+ *      「復元」＝データを消して初期化する操作、として書き分ける。
+ *      復元をすすめるときは、必ずデータが消えることを添える。
+ *    ・意味が公開されていない番号は、断定せずその旨を summary に書く。
+ * ===================================================================== */
+
+const CATEGORIES = {
+  "通信・接続":         { tone: "blue"  },
+  "ソフト・設定":       { tone: "blue"  },
+  "認証・セキュリティ": { tone: "amber" },
+  "容量不足":           { tone: "amber" },
+  "ハードウェア":       { tone: "red"   },
+  "サーバー・一時的":   { tone: "green" }
+};
+
+/* 検索窓の下に並べる「よく検索される番号」 */
+const POPULAR_CODES = ["4013", "4005", "9", "14", "-1", "53", "4014", "27"];
+
+/* 該当なしのときに提案する症状キーワード */
+const SYMPTOMS = ["起動しない", "通信切断", "容量不足", "認証", "圏外", "ロック", "進まない"];
+
+const ERROR_CODES = [
+
+  /* ----- 通信・ケーブル・接続系 ------------------------------------ */
+  {
+    code: "9",
+    title: "更新中に端末との接続が切れた",
+    category: "通信・接続", severity: "medium", dataRisk: "中",
+    summary: "更新や復元の途中で、パソコンが端末を見失った状態です。まずは接続の見直しで直ることがあります。",
+    causes: ["ケーブルの傷みや端子のゆるみ", "USBハブ経由など、不安定な接続", "セキュリティソフトによる通信の妨げ", "端末内部の部品の不具合"],
+    steps: ["USBハブを外し、純正ケーブルでパソコン本体のUSBポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "端末を強制再起動する（ボタン操作は機種ごとに異なる）", "管理ソフトで「復元」ではなく「更新」を選んでやり直す", "別のケーブル、別のパソコンで試す"],
+    escalation: "ケーブルとパソコンの両方を替えても同じ番号が出るなら、端末内部の故障が考えられます。サポートに相談してください。",
+    keywords: ["通信切断", "接続が切れる", "途中で止まる", "ケーブル", "認識しない", "起動しない"]
+  },
+  {
+    code: "2000",
+    title: "USB接続に問題がある",
+    category: "通信・接続", severity: "low", dataRisk: "低",
+    summary: "パソコンと端末がUSBでうまく通信できていません。つなぎ方を変えるのが近道です。",
+    causes: ["ケーブルの傷みや品質不足", "USBポートの接触不良", "他のUSB機器との干渉"],
+    steps: ["ケーブルを抜き、端子のほこりを確認してつなぎ直す", "別のUSBポートに直接つなぐ", "使っていないUSB機器をすべて外す", "パソコンと端末を再起動する", "別のケーブル、別のパソコンで試す"],
+    escalation: "どのパソコンでも認識が不安定なら、充電端子の点検を依頼しましょう。",
+    keywords: ["認識しない", "通信切断", "接続できない", "ケーブル", "USB"]
+  },
+  {
+    code: "2001",
+    title: "パソコンが端末を認識できない",
+    category: "通信・接続", severity: "low", dataRisk: "低",
+    summary: "USB接続か、パソコン側で端末を認識する仕組みに問題があります。",
+    causes: ["パソコンのOSや管理ソフトが古い", "接続用ドライバーの不具合", "ケーブルやポートの不良"],
+    steps: ["別のUSBポートに直接つなぐ", "パソコンを再起動する", "パソコンのOSと管理ソフトを最新版にする", "別のケーブルで試す", "別のパソコンで試す"],
+    escalation: "別のパソコンで成功すれば、原因は元のパソコン側です。どれでも失敗するなら端末の点検を。",
+    keywords: ["認識しない", "接続できない", "ドライバー", "USB"]
+  },
+  {
+    code: "2002",
+    title: "管理ソフトが端末に接続できない",
+    category: "通信・接続", severity: "low", dataRisk: "低",
+    summary: "管理ソフトと端末のやり取りを、別のソフトや不安定な接続が妨げている可能性があります。",
+    causes: ["別のソフトが端末との通信を使用中", "USB接続が不安定", "管理ソフトの一時的な不具合"],
+    steps: ["管理ソフトを終了して開き直す", "端末にアクセスする他のソフトを終了する", "ケーブルを別のUSBポートに挿し直す", "パソコンと端末を再起動する", "別のパソコンで試す"],
+    escalation: "再起動とケーブル交換をしても変わらず、別のパソコンでも失敗するなら相談を。",
+    keywords: ["接続できない", "認識しない", "通信切断", "USB"]
+  },
+  {
+    code: "2003",
+    title: "USBポートとの接続が不安定",
+    category: "通信・接続", severity: "low", dataRisk: "低",
+    summary: "接続中に通信が乱れています。ポートやケーブルの変更で改善することがあります。",
+    causes: ["USBポートの接触不良", "ケーブルの傷み", "USBハブや延長ケーブルの使用"],
+    steps: ["ハブや延長ケーブルを外して直接つなぐ", "別のUSBポートに挿し替える", "別のケーブルで試す", "別のパソコンで試す"],
+    escalation: "充電も不安定な場合は、端末の充電端子が傷んでいる可能性があります。",
+    keywords: ["通信切断", "接続が切れる", "充電できない", "ケーブル", "USB"]
+  },
+  {
+    code: "2005",
+    title: "ケーブルやポートの不良が疑われる",
+    category: "通信・接続", severity: "low", dataRisk: "低",
+    summary: "データを送る途中でUSB通信に失敗しています。ケーブルの交換から試しましょう。",
+    causes: ["ケーブルの断線や劣化", "USBポートの不良や電力不足", "パソコンの省電力設定"],
+    steps: ["純正ケーブルに交換する", "パソコン本体の別のUSBポートにつなぐ", "他のUSB機器を外す", "パソコンがスリープしない設定にする", "別のパソコンで試す"],
+    escalation: "ケーブルとパソコンを替えても続く場合は、充電端子の点検を依頼しましょう。",
+    keywords: ["通信切断", "接続が切れる", "ケーブル", "USB"]
+  },
+  {
+    code: "2006",
+    title: "USB通信に失敗した",
+    category: "通信・接続", severity: "low", dataRisk: "低",
+    summary: "ケーブルの不良などで、端末との通信が続けられなくなった状態です。",
+    causes: ["ケーブルの不良", "端子の汚れや接触不良", "他のUSB機器との干渉"],
+    steps: ["端子にほこりや異物がないか確認する", "別のケーブルに交換する", "他のUSB機器を外し、別のポートに直接つなぐ", "パソコンを再起動する", "別のパソコンで試す"],
+    escalation: "端子の奥の異物が取れない、端子がぐらつくといった場合は、無理をせず点検に出してください。",
+    keywords: ["通信切断", "接続できない", "ケーブル", "USB"]
+  },
+  {
+    code: "2009",
+    title: "USBの通信や給電が安定しない",
+    category: "通信・接続", severity: "medium", dataRisk: "低",
+    summary: "更新中に接続や電力の供給が乱れています。ケーブル、ポート、電池残量を確認しましょう。",
+    causes: ["ケーブルやポートの不良", "USBポートの電力不足", "他のUSB機器やセキュリティソフトの干渉", "電池の劣化"],
+    steps: ["端末を充電器で30分以上充電する", "パソコンを電源につなぎ、本体のUSBポートに直接接続する", "他のUSB機器を外す", "別のケーブルで試す", "別のパソコンで試す"],
+    escalation: "普段から急に電源が落ちる端末なら、電池や充電端子の点検をおすすめします。",
+    keywords: ["通信切断", "充電できない", "電源が落ちる", "ケーブル", "バッテリー"]
+  },
+  {
+    code: "4000",
+    title: "同期や更新の途中で通信が途切れた",
+    category: "通信・接続", severity: "medium", dataRisk: "低",
+    summary: "公式には意味が公開されていない番号です。更新中の画面ロックや接続の中断が関係した例が知られています。",
+    causes: ["更新中に端末の画面がロックされた", "USB接続の中断", "他のUSB機器やセキュリティソフトの干渉"],
+    steps: ["端末のロックを解除し、画面を点けたままやり直す", "他のUSB機器を外し、本体のポートに直接つなぐ", "管理ソフトを最新版にする", "端末が使えるなら、パソコンを使わず端末単体で更新する", "別のパソコンで試す"],
+    escalation: "端末単体の更新も失敗する場合は、バックアップを取ってから相談しましょう。",
+    keywords: ["通信切断", "ロック", "途中で止まる", "同期できない"]
+  },
+  {
+    code: "4005",
+    title: "更新・復元の途中で接続が切れた",
+    category: "通信・接続", severity: "medium", dataRisk: "中",
+    summary: "処理中に端末との通信が途絶えました。接続環境のほか、端末内部の部品が原因のこともあります。",
+    causes: ["ケーブルやUSBポートの不良", "パソコンのOSや管理ソフトが古い", "端末内部の部品や配線の不具合"],
+    steps: ["純正ケーブルで、パソコン本体のUSBポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "端末を強制再起動する（ボタン操作は機種ごとに異なる）", "「復元」ではなく「更新」を選んでやり直す", "別のケーブル、別のパソコンで試す"],
+    escalation: "2本のケーブルと2台のパソコンで失敗したら、内部故障の可能性が高まります。落下や水濡れの後なら早めに相談を。",
+    keywords: ["通信切断", "接続が切れる", "起動しない", "途中で止まる", "ケーブル"]
+  },
+  {
+    code: "4013",
+    title: "端末との通信が途絶えた",
+    category: "通信・接続", severity: "high", dataRisk: "中",
+    summary: "更新・復元中に端末が応答しなくなりました。まずケーブルとパソコンを見直し、続く場合は故障を疑います。",
+    causes: ["ケーブルやUSBポートの不良", "パソコンのOSや管理ソフトが古い", "落下や水濡れによる内部部品の故障", "内部ストレージや基板の不具合"],
+    steps: ["純正ケーブルで、パソコン本体のUSBポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "端末を強制再起動する（ボタン操作は機種ごとに異なる）", "「復元」ではなく「更新」を選んでやり直す", "別のケーブル、別のパソコンで試す"],
+    escalation: "環境を替えても毎回ほぼ同じところで止まるなら、内部故障の疑いが強い状態です。復元を繰り返さず相談してください。",
+    keywords: ["起動しない", "通信切断", "接続が切れる", "再起動を繰り返す", "途中で止まる", "ケーブル", "落下", "水濡れ"]
+  },
+  {
+    code: "4014",
+    title: "端末が応答しなくなった",
+    category: "通信・接続", severity: "high", dataRisk: "中",
+    summary: "4013と同じ仲間の番号です。更新・復元の指示に端末が応答できていません。",
+    causes: ["ケーブルやUSBポートの不良", "パソコンのOSや管理ソフトが古い", "端末内部の部品や基板の不具合"],
+    steps: ["純正ケーブルで、パソコン本体のUSBポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "端末を強制再起動する（ボタン操作は機種ごとに異なる）", "「復元」ではなく「更新」を選んでやり直す", "別のケーブル、別のパソコンで試す"],
+    escalation: "別のケーブルとパソコンでも変わらなければ、自力での解決は難しい段階です。サポートに相談してください。",
+    keywords: ["起動しない", "通信切断", "接続が切れる", "再起動を繰り返す", "途中で止まる", "落下"]
+  },
+  {
+    code: "1602",
+    title: "復元の準備中に端末を見失った",
+    category: "通信・接続", severity: "medium", dataRisk: "中",
+    summary: "復元を始める段階で、端末とのUSB接続を保てませんでした。",
+    causes: ["ケーブルの不良", "USBハブやキーボードのポートを使っている", "セキュリティソフトの干渉"],
+    steps: ["パソコン本体のUSBポートに直接つなぐ", "別のケーブルに交換する", "パソコンと端末を再起動する", "セキュリティソフトを最新版にし、管理ソフトの通信が許可されているか確認する", "別のパソコンで試す"],
+    escalation: "別のパソコンでも復元が始まらない場合は、端末の点検を依頼しましょう。",
+    keywords: ["認識しない", "通信切断", "復元できない", "USB"]
+  },
+
+  /* ----- ソフト・設定系 -------------------------------------------- */
+  {
+    code: "2",
+    title: "セキュリティソフトが妨げている可能性",
+    category: "ソフト・設定", severity: "low", dataRisk: "低",
+    summary: "パソコン内のソフトが、更新用ファイルの処理や通信を妨げていると考えられます。",
+    causes: ["セキュリティソフトの干渉", "管理ソフトの破損や古さ", "USB接続の不安定さ"],
+    steps: ["管理ソフトを最新版にする", "パソコンを再起動する", "セキュリティソフトを最新版にし、管理ソフトを許可する", "別のケーブル、別のポートで試す", "別のパソコンで試す"],
+    escalation: "会社や学校のパソコンなら、設定を変える前に管理者へ相談してください。",
+    keywords: ["セキュリティソフト", "更新できない", "ブロック"]
+  },
+  {
+    code: "4",
+    title: "更新用の通信がブロックされている",
+    category: "ソフト・設定", severity: "low", dataRisk: "低",
+    summary: "セキュリティソフトや通信設定が、管理ソフトの動作を止めている可能性があります。",
+    causes: ["セキュリティソフトやファイアウォールの制限", "パソコンの日時のずれ", "USB接続の不安定さ"],
+    steps: ["パソコンの日付と時刻を自動設定にする", "セキュリティソフトを最新版にし、管理ソフトを許可する", "別のネットワークに切り替える", "別のケーブル、別のポートで試す", "別のパソコンで試す"],
+    escalation: "別のパソコンと別の回線でも失敗する場合は、サポートに相談しましょう。",
+    keywords: ["セキュリティソフト", "ブロック", "更新できない", "日時"]
+  },
+  {
+    code: "6",
+    title: "更新用の処理を始められない",
+    category: "ソフト・設定", severity: "medium", dataRisk: "中",
+    summary: "端末が復元用の状態に移れませんでした。まずパソコン側のソフトと接続を確認します。",
+    causes: ["セキュリティソフトの干渉", "USB接続の不安定さ", "空き容量の不足", "まれに内部ストレージの不具合"],
+    steps: ["端末を強制再起動してつなぎ直す", "セキュリティソフトを最新版にし、管理ソフトを許可する", "別のケーブル、別のポートで試す", "管理ソフトで「更新」を試す", "別のパソコンで試す"],
+    escalation: "別のパソコンでも変わらない場合は、内部ストレージの点検を依頼しましょう。",
+    keywords: ["セキュリティソフト", "復元できない", "ブロック", "起動しない"]
+  },
+  {
+    code: "10",
+    title: "パソコン側のソフトが古い",
+    category: "ソフト・設定", severity: "low", dataRisk: "低",
+    summary: "端末のOSに対し、パソコン側のソフトが古くて対応できていません。更新すれば解消が見込めます。",
+    causes: ["パソコンのOSが古い", "管理ソフトが古い", "接続に必要な追加ソフトが入っていない"],
+    steps: ["端末を一度外し、ロックを解除してつなぎ直す", "追加ソフトの案内が出たらインストールする", "パソコンのOSを最新版にする", "管理ソフトを最新版にする", "新しいOSが入った別のパソコンで試す"],
+    escalation: "お使いのパソコンが最新のOSに対応していない場合は、別のパソコンか店頭での対応を検討しましょう。",
+    keywords: ["認識しない", "更新できない", "古いパソコン"]
+  },
+  {
+    code: "1015",
+    title: "古いOSへの変更や改造の影響",
+    category: "ソフト・設定", severity: "medium", dataRisk: "高",
+    summary: "OSを古い版に戻そうとしたときや、改造された端末で出やすい番号です。最新版での復元が必要になることがあります。",
+    causes: ["現在より古い版のOSを入れようとした", "端末のOSが改造されている", "更新用ファイルが端末に合っていない"],
+    steps: ["バックアップがあるか確認する", "自分で用意した更新用ファイルを使わず、管理ソフトの自動取得に任せる", "管理ソフトを最新版にする", "回復モードで接続し、まず「更新」を選ぶ", "直らなければ最新版で「復元」する（端末内のデータは消えます）"],
+    escalation: "残したいデータがありバックアップがないときは、復元する前に相談してください。",
+    keywords: ["ダウングレード", "改造", "復元できない", "起動しない"]
+  },
+
+  /* ----- サーバー・一時的なもの ------------------------------------ */
+  {
+    code: "17",
+    title: "更新サーバーにつながらない",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "パソコンが提供元の更新サーバーと通信できていません。回線や設定の見直しで直ることがあります。",
+    causes: ["インターネット接続の不調", "セキュリティソフトやルーターの制限", "サーバーの混雑や一時的な障害"],
+    steps: ["パソコンで他のサイトが開けるか確認する", "ルーターとパソコンを再起動する", "管理ソフトを最新版にする", "セキュリティソフトを最新版にし、管理ソフトを許可する", "別の回線、別のパソコンで試す"],
+    escalation: "別の回線と別のパソコンの両方で失敗するなら、サポートに相談しましょう。",
+    keywords: ["サーバー", "ネットワーク", "つながらない", "ダウンロードできない"]
+  },
+  {
+    code: "1109",
+    title: "更新サーバーとの通信エラー",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "更新に必要なサーバーとのやり取りに失敗しています。端末の故障とは限りません。",
+    causes: ["インターネット接続の不調", "ファイアウォールやルーターの制限", "管理ソフトが古い"],
+    steps: ["回線の状態を確認する", "少し時間を置いてやり直す", "管理ソフトを最新版にする", "セキュリティソフトの通信制限を確認する", "別の回線、別のパソコンで試す"],
+    escalation: "環境を替えても続く場合は、番号を控えてサポートに相談しましょう。",
+    keywords: ["サーバー", "ネットワーク", "つながらない"]
+  },
+  {
+    code: "1671",
+    title: "更新ファイルをダウンロード中",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "パソコンが更新用ファイルを取得している途中です。まずは完了を待ちましょう。",
+    causes: ["ダウンロードがまだ終わっていない", "回線が遅い、または混雑している"],
+    steps: ["管理ソフトを閉じずに、ダウンロードの完了を待つ", "完了後にもう一度、更新または復元を行う", "進まない場合は、回線を確認してパソコンを再起動する", "別の回線で試す"],
+    escalation: "回線を替えて何度ダウンロードしても完了しない場合は、相談を検討しましょう。",
+    keywords: ["ダウンロードできない", "進まない", "サーバー", "時間がかかる"]
+  },
+  {
+    code: "3002",
+    title: "更新サーバーへの問い合わせに失敗",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "更新サーバーから必要な応答を受け取れませんでした。",
+    causes: ["通信の不調や制限", "サーバーの一時的な障害", "提供が終わった版のOSを入れようとした"],
+    steps: ["時間を置いてやり直す", "管理ソフトを最新版にする", "最新版のOSを選び直す", "セキュリティソフトの通信制限を確認する", "別の回線、別のパソコンで試す"],
+    escalation: "最新版のOSでも、別の環境で同じ番号が出る場合は相談しましょう。",
+    keywords: ["サーバー", "つながらない", "更新できない"]
+  },
+  {
+    code: "3004",
+    title: "インターネットにつながっていない",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "パソコンの回線が切れているか、更新サーバーまで通信が届いていません。",
+    causes: ["無線LANや有線LANの切断", "ルーターの不調", "社内や公共の回線での通信制限"],
+    steps: ["パソコンで他のサイトが開けるか確認する", "ルーターを再起動する", "VPNを使っていれば一時的に切断する", "別の回線に切り替える", "別のパソコンで試す"],
+    escalation: "他のサイトも開けないなら、端末ではなく回線側の問題です。契約中の通信会社に確認しましょう。",
+    keywords: ["ネットワーク", "つながらない", "サーバー", "無線LAN"]
+  },
+  {
+    code: "3014",
+    title: "更新サーバーから応答がない",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "更新の許可を出すサーバーから返事が届かず、処理を進められない状態です。",
+    causes: ["通信の遅延や切断", "通信先を書き換える設定がパソコンに残っている", "セキュリティソフトの制限"],
+    steps: ["時間を置いてやり直す", "パソコンの日付と時刻を自動設定にする", "管理ソフトを最新版にする", "セキュリティソフトの通信制限を確認する", "別の回線、別のパソコンで試す"],
+    escalation: "別のパソコンで成功すれば、元のパソコンの通信設定が原因です。どちらも失敗するなら相談を。",
+    keywords: ["サーバー", "応答なし", "認証", "進まない"]
+  },
+  {
+    code: "3194",
+    title: "OSの更新を承認してもらえない",
+    category: "サーバー・一時的", severity: "medium", dataRisk: "低",
+    summary: "更新サーバーに届いていないか、入れようとしたOSの提供が終わっています。",
+    causes: ["古い版のOSを入れようとした", "通信先を書き換える設定がパソコンに残っている", "ファイアウォールやルーターの制限", "管理ソフトが古い"],
+    steps: ["管理ソフトを最新版にする", "更新用ファイルを自分で指定せず、最新版を選ぶ", "セキュリティソフトの通信制限を確認する", "別の回線に切り替える", "別のパソコンで試す"],
+    escalation: "最新版のOSを使い、別の回線とパソコンでも失敗する場合は相談しましょう。",
+    keywords: ["認証", "サーバー", "ダウングレード", "更新できない", "承認"]
+  },
+  {
+    code: "3200",
+    title: "更新情報を取得できない",
+    category: "サーバー・一時的", severity: "low", dataRisk: "低",
+    summary: "更新サーバーとの通信に失敗し、必要な情報を受け取れていません。",
+    causes: ["サーバーの混雑", "回線の不調", "選んだOSと端末の組み合わせが合わない"],
+    steps: ["1時間ほど置いてやり直す", "回線の状態を確認する", "管理ソフトを最新版にし、最新版のOSを選ぶ", "別の回線、別のパソコンで試す"],
+    escalation: "翌日になっても、環境を替えて同じ番号が出るなら相談しましょう。",
+    keywords: ["サーバー", "混雑", "更新できない"]
+  },
+  {
+    code: "4010",
+    title: "必要な通信がブロックされている",
+    category: "サーバー・一時的", severity: "medium", dataRisk: "低",
+    summary: "公式には意味が公開されていない番号です。通信の制限が関係した例が知られています。",
+    causes: ["ファイアウォールやセキュリティソフトの制限", "通信先を書き換える設定がパソコンに残っている", "USB接続の不安定さ"],
+    steps: ["VPNを使っていれば一時的に切断する", "セキュリティソフトを最新版にし、管理ソフトを許可する", "別のケーブルで本体のポートに直接つなぐ", "別の回線に切り替える", "別のパソコンで試す"],
+    escalation: "回線、ケーブル、パソコンをすべて替えても続く場合は、端末の点検を依頼しましょう。",
+    keywords: ["ブロック", "セキュリティソフト", "サーバー", "つながらない"]
+  },
+
+  /* ----- 認証・セキュリティ系 -------------------------------------- */
+  {
+    code: "53",
+    title: "部品の安全性チェックに通らなかった",
+    category: "認証・セキュリティ", severity: "high", dataRisk: "中",
+    summary: "指紋センサーなど、本人確認に使う部品の検査で問題が見つかった状態です。",
+    causes: ["指紋センサーやその配線の故障", "画面やボタンの修理後に部品が正しく認識されていない", "水濡れや落下による損傷"],
+    steps: ["端末を強制再起動する", "パソコンのOSと管理ソフトを最新版にする", "最新版のOSへの「更新」を試す", "過去に画面やボタンを修理した時期と店を確認しておく"],
+    escalation: "更新で直らなければ、早めに公式サポートへ相談してください。修理店で部品を交換した後なら、その店にも確認を。",
+    keywords: ["認証", "指紋", "修理後", "画面交換", "起動しない", "水濡れ"]
+  },
+  {
+    code: "3503",
+    title: "更新前の確認を完了できない",
+    category: "認証・セキュリティ", severity: "medium", dataRisk: "中",
+    summary: "公式には意味が公開されていない番号です。サーバーとの確認や、紛失対策機能が関係した例が知られています。",
+    causes: ["サーバーとの通信の失敗", "紛失対策機能が有効になっている", "管理ソフトが古い"],
+    steps: ["パソコンと端末を再起動する", "管理ソフトを最新版にする", "自分のアカウントの情報を確認し、端末を操作できるなら紛失対策機能を一時的に切る", "別の回線、別のパソコンで試す", "作業が終わったら紛失対策機能を必ず元に戻す"],
+    escalation: "アカウント情報がわからない場合は、復元する前に公式サポートで本人確認の手続きを相談してください。",
+    keywords: ["認証", "アカウント", "サーバー", "復元できない"]
+  },
+  {
+    code: "4037",
+    title: "端末がロックされている",
+    category: "認証・セキュリティ", severity: "low", dataRisk: "低",
+    summary: "端末にロックがかかっていて、パソコンから更新できません。ロックを解除すれば進められます。",
+    causes: ["画面ロックを解除していない", "更新の途中で自動的にロックされた", "接続したパソコンを信頼する操作をしていない"],
+    steps: ["パスコードを入力して端末のロックを解除する", "パソコンを信頼するか聞かれたら許可する", "画面を点けたまま、もう一度更新する", "ケーブルをつなぎ直してやり直す"],
+    escalation: "パスコードを忘れた場合は、推測で何度も入力せず、公式サポートの案内を確認してください。解除には初期化が必要になることがあります。",
+    keywords: ["ロック", "パスコード", "認証", "パスワードを忘れた"]
+  },
+  {
+    code: "4042",
+    title: "更新を完了できなかった（詳細不明）",
+    category: "認証・セキュリティ", severity: "medium", dataRisk: "中",
+    summary: "公開された情報がほとんどない番号です。接続、通信、ロックの順に基本を確認しましょう。",
+    causes: ["端末のロックや確認手続きの未完了", "サーバーとの通信の失敗", "USB接続の不安定さ"],
+    steps: ["端末のロックを解除し、画面を点けたままやり直す", "パソコンと端末を再起動する", "パソコンのOSと管理ソフトを最新版にする", "別のケーブル、別の回線で試す", "別のパソコンで「更新」を試す"],
+    escalation: "基本の手順で変わらなければ、番号と発生した場面を控えて公式サポートに問い合わせるのが確実です。",
+    keywords: ["認証", "ロック", "更新できない", "サーバー"]
+  },
+
+  /* ----- 容量・環境系 ---------------------------------------------- */
+  {
+    code: "14",
+    title: "更新ファイルの展開に失敗した",
+    category: "容量不足", severity: "high", dataRisk: "高",
+    summary: "空き容量が少ない状態で更新した場合などに起こります。起動画面から進まなくなることもあります。",
+    causes: ["端末の空き容量不足", "更新用ファイルの破損", "USB接続の不安定さ", "内部ストレージの不具合"],
+    steps: ["純正ケーブルで、パソコン本体のUSBポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "端末を強制再起動する", "回復モードで接続し、「復元」ではなく「更新」を選ぶ", "別のケーブル、別のパソコンで「更新」を試す"],
+    escalation: "残したいデータがありバックアップがないなら、「復元」を選ぶ前に相談してください。復元すると端末内のデータは消えます。",
+    keywords: ["容量不足", "容量が足りない", "起動しない", "進まない", "再起動を繰り返す", "ストレージがいっぱい"]
+  },
+  {
+    code: "1110",
+    title: "空き容量不足で更新できない",
+    category: "容量不足", severity: "high", dataRisk: "高",
+    summary: "公式には意味が公開されていない番号ですが、端末の空き容量不足が主な原因とされています。",
+    causes: ["写真やアプリで空き容量がほとんどない", "更新用の作業領域を確保できない", "内部ストレージの不具合"],
+    steps: ["端末が起動するなら、すぐにバックアップを取る", "起動するなら、不要な動画やアプリを消して空き容量を増やす", "パソコンのOSと管理ソフトを最新版にする", "起動しないなら回復モードで接続し、「更新」を選ぶ", "別のケーブル、別のパソコンで「更新」を試す"],
+    escalation: "起動せずバックアップもない場合は、復元する前に相談を。復元すると端末内のデータは消えます。",
+    keywords: ["容量不足", "容量が足りない", "起動しない", "ストレージがいっぱい", "進まない", "再起動を繰り返す"]
+  },
+
+  /* ----- ハードウェア・内部ストレージ系 ---------------------------- */
+  {
+    code: "-1",
+    title: "通信用部品の故障が疑われる",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "修理の現場では、モバイル通信を担う部品の不具合と結びつけられることが多い番号です。",
+    causes: ["モバイル通信用の部品の故障", "落下や水濡れによる基板の損傷", "まれに接続環境の不具合"],
+    steps: ["端末を強制再起動する", "別のケーブルで本体のポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "別のパソコンで「更新」を試す"],
+    escalation: "以前から圏外が続いていたなら、部品の故障が濃厚です。復元を繰り返さず修理の相談へ進みましょう。",
+    keywords: ["圏外", "電波", "通信できない", "落下", "水濡れ", "起動しない"]
+  },
+  {
+    code: "1",
+    title: "通信用部品か更新環境の不具合",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "通信用の部品の不具合のほか、パソコン側のソフトが古いときにも出ることがあります。",
+    causes: ["モバイル通信用の部品の不具合", "管理ソフトが古い", "古い版のOSを入れようとした"],
+    steps: ["管理ソフトを開き直し、最新版にする", "別のUSBポートに直接つなぐ", "最新版のOSで「更新」を試す", "別のパソコンで試す"],
+    escalation: "環境を替えても続き、圏外の症状もあるなら修理の相談をしてください。",
+    keywords: ["圏外", "電波", "ダウングレード", "更新できない"]
+  },
+  {
+    code: "3",
+    title: "内部の通信用部品に問題がある",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "復元の終盤で、通信用の部品などを正しく確認できなかった可能性があります。",
+    causes: ["モバイル通信用の部品の故障", "落下や水濡れの影響", "接続環境やセキュリティソフトの影響"],
+    steps: ["端末とパソコンを再起動する", "セキュリティソフトと管理ソフトを最新版にする", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "進み具合が終わり近くで毎回止まるなら、部品の点検が必要です。",
+    keywords: ["圏外", "電波", "途中で止まる", "復元できない"]
+  },
+  {
+    code: "16",
+    title: "内部部品の確認に失敗した",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "端末内部の部品との通信に失敗した可能性があります。",
+    causes: ["通信用の部品の不具合", "水濡れによる腐食", "接続環境の不具合"],
+    steps: ["端末を強制再起動する", "別のケーブル、別のポートで試す", "セキュリティソフトと管理ソフトを最新版にする", "別のパソコンで「更新」を試す"],
+    escalation: "水に濡れた心当たりがあれば、充電を避けて早めに点検に出してください。",
+    keywords: ["水濡れ", "圏外", "復元できない"]
+  },
+  {
+    code: "21",
+    title: "電池や内部部品の不具合の疑い",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "公式の分類ではハードウェアの確認が必要な番号です。電池や基板が関係することもあります。",
+    causes: ["電池の劣化や残量不足", "内部部品や配線の不具合", "セキュリティソフトや接続環境の影響"],
+    steps: ["充電器で30分以上充電する", "端末を強制再起動する", "セキュリティソフトと管理ソフトを最新版にする", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "充電しても変わらない場合や、最近電池や画面を交換した場合は、修理店か公式サポートへ。",
+    keywords: ["起動しない", "バッテリー", "電源が入らない", "修理後"]
+  },
+  {
+    code: "23",
+    title: "内部部品と通信できない",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "端末内部の部品から必要な情報を読み取れていない可能性があります。",
+    causes: ["通信用の部品の不具合", "水濡れの影響", "電池や配線の接触不良"],
+    steps: ["端末を強制再起動する", "十分に充電する", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "別のパソコンでも変わらなければ、部品の点検が必要です。",
+    keywords: ["圏外", "水濡れ", "バッテリー", "復元できない"]
+  },
+  {
+    code: "27",
+    title: "内部部品の情報を確認できない",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "更新中に、部品の情報の不一致や読み取りの失敗が起きた可能性があります。",
+    causes: ["通信用の部品の不具合", "修理で交換した部品との相性", "電池や配線の接触不良", "USB接続の不安定さ"],
+    steps: ["端末を強制再起動する", "別のケーブルで本体のポートに直接つなぐ", "パソコンのOSと管理ソフトを最新版にする", "セキュリティソフトの影響を確認する", "別のパソコンで「更新」を試す"],
+    escalation: "修理の後から出るようになったなら、まず修理した店に相談を。心当たりがなければ公式サポートで点検を。",
+    keywords: ["修理後", "画面交換", "圏外", "途中で止まる", "起動しない"]
+  },
+  {
+    code: "29",
+    title: "電池の不具合が疑われる",
+    category: "ハードウェア", severity: "medium", dataRisk: "中",
+    summary: "電池の劣化や、電池の情報を読み取れないことが関係しやすい番号です。",
+    causes: ["電池の劣化", "交換した電池の品質や接続の問題", "電池まわりの配線の不具合"],
+    steps: ["充電器で30分以上充電する", "端末を強制再起動する", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "電池を交換した後に出た場合は、交換した店へ。画面が浮くなど膨らみがあれば、充電をやめてすぐ相談してください。",
+    keywords: ["バッテリー", "電源が落ちる", "電池交換", "充電できない", "電源が入らない", "修理後"]
+  },
+  {
+    code: "40",
+    title: "内部ストレージの故障が疑われる",
+    category: "ハードウェア", severity: "high", dataRisk: "高",
+    summary: "データを保存する部品に、端末がアクセスできていない可能性があります。",
+    causes: ["内部ストレージの故障", "ストレージまわりの電源や基板の不具合", "まれに接続環境の影響"],
+    steps: ["バックアップがあるか確認する", "端末を強制再起動する", "別のケーブルで本体のポートに直接つなぐ", "別のパソコンで「更新」を試す"],
+    escalation: "大切なデータがあるなら操作を止め、データ復旧も含めて専門の窓口に相談してください。",
+    keywords: ["起動しない", "ストレージ", "データ", "再起動を繰り返す", "落下"]
+  },
+  {
+    code: "47",
+    title: "通信用部品の不具合が疑われる",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "公式には意味が公開されていない番号です。修理の現場では通信用の部品と結びつけられています。",
+    causes: ["モバイル通信用の部品の故障", "落下や水濡れによる基板の損傷"],
+    steps: ["端末を強制再起動する", "別のケーブル、別のポートで試す", "パソコンのOSと管理ソフトを最新版にする", "別のパソコンで「更新」を試す"],
+    escalation: "一通り試して変わらなければ、自力での修理は困難です。点検を依頼しましょう。",
+    keywords: ["圏外", "電波", "落下", "水濡れ"]
+  },
+  {
+    code: "48",
+    title: "通信用部品が応答しない",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "公式には意味が公開されていない番号です。通信用の部品の故障で出る例が知られています。",
+    causes: ["モバイル通信用の部品の故障", "部品に電力を送る回路の不具合", "落下や水濡れの影響"],
+    steps: ["端末を強制再起動する", "十分に充電する", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "繰り返し出る場合は、基板の修理や端末の交換が必要になることがあります。費用も含めて相談しましょう。",
+    keywords: ["圏外", "電波", "落下", "水濡れ"]
+  },
+  {
+    code: "50",
+    title: "通信用部品の処理に失敗した",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "公式には意味が公開されていない番号です。通信用の部品の不具合と結びつけられることが多いものです。",
+    causes: ["モバイル通信用の部品の故障", "基板の接触不良", "落下や水濡れの影響"],
+    steps: ["端末を強制再起動する", "パソコンのOSと管理ソフトを最新版にする", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "圏外が続く、端末の識別番号が表示されないといった症状もあれば、修理の相談をしてください。",
+    keywords: ["圏外", "電波", "落下", "水濡れ"]
+  },
+  {
+    code: "56",
+    title: "センサー系の部品を確認できない",
+    category: "ハードウェア", severity: "high", dataRisk: "中",
+    summary: "公式の分類ではハードウェアの確認が必要な番号です。指紋センサーや非接触通信の部品が関係する例があります。",
+    causes: ["指紋センサーやその配線の不具合", "非接触通信用の部品の不具合", "画面などの修理後の接続不良"],
+    steps: ["端末を強制再起動する", "パソコンのOSと管理ソフトを最新版にする", "別のケーブル、別のポートで試す", "別のパソコンで「更新」を試す"],
+    escalation: "修理の後に出た場合は修理した店へ、それ以外は公式サポートで点検を受けましょう。",
+    keywords: ["認証", "指紋", "修理後", "画面交換"]
+  }
+];
+
+
+/* =====================================================================
+ * 2. 検索ロジック
+ * ===================================================================== */
+const BY_CODE = new Map(ERROR_CODES.map(e => [e.code, e]));
+
+/* 全角→半角、各種マイナス記号の統一など */
+function normalize(raw) {
+  return String(raw).normalize("NFKC").toLowerCase()
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/マイナス\s*(?=\d)/g, "-")
+    // 「エラー1」の長音は残し、「ー1」「エラーー1」の長音だけをマイナスとみなす
+    .replace(/(^|[^ァ-ヶ])ー(?=\d)/g, "$1-")
+    .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
+    .trim();
+}
+
+/* 文中から番号を取り出す。「error-4013」のような区切りのハイフンは無視する */
+function extractCodes(text) {
+  const found = (text.match(/-?\s?\d+/g) || []).map(s => {
+    const n = s.replace(/\s/g, "");
+    return n[0] === "-" && !BY_CODE.has(n) ? n.slice(1) : n;
+  });
+  return [...new Set(found)];
+}
+
+const bigrams = s => { const r = []; for (let i = 0; i < s.length - 1; i++) r.push(s.slice(i, i + 2)); return r; };
+function similarity(a, b) {
+  const x = bigrams(a), y = bigrams(b);
+  if (!x.length || !y.length) return 0;
+  return 2 * x.filter(g => y.includes(g)).length / (x.length + y.length);
+}
+
+/* 部分一致。ただし「ブロック」の中の「ロック」のような、カタカナ語の途中からの一致は除く */
+function has(text, w) {
+  const i = text.indexOf(w);
+  return i >= 0 && !(i > 0 && /[ァ-ヶー]/.test(w[0]) && /[ァ-ヶー]/.test(text[i - 1]));
+}
+
+/* 症状の言葉ひとつに対する一致度 */
+function scoreWord(e, w) {
+  let s = 0;
+  for (const raw of e.keywords) {
+    const k = raw.toLowerCase();
+    if (k === w) s = Math.max(s, 10);
+    else if (has(k, w) || has(w, k)) s = Math.max(s, 7);
+    else if (!k.includes(w) && !w.includes(k) && similarity(k, w) >= 0.4) s = Math.max(s, 3);
+  }
+  if (has(e.category, w)) s = Math.max(s, 6);
+  if (has(e.title.toLowerCase(), w)) s = Math.max(s, 5);
+  if (has(e.summary.toLowerCase(), w) || has(e.causes.join().toLowerCase(), w)) s = Math.max(s, 2);
+  return s;
+}
+
+/* 戻り値：{ exact: 完全一致の配列, list: 候補（一致度順）, codes: 読み取った番号 } */
+function search(raw) {
+  const text = normalize(raw);
+  const codes = extractCodes(text);
+  if (codes.length) {
+    const exact = codes.filter(c => BY_CODE.has(c)).map(c => BY_CODE.get(c))
+      .sort((a, b) => b.code.length - a.code.length);   // 「OS 17 エラー 4013」なら 4013 を優先
+    const near = ERROR_CODES
+      .filter(e => !exact.includes(e) && codes.some(c => e.code.replace("-", "").startsWith(c.replace("-", ""))))
+      .sort((a, b) => a.code.length - b.code.length || a.code.localeCompare(b.code));
+    return { exact, list: [...exact, ...near], codes };
+  }
+  const words = text.replace(/エラー(コード)?|error|code/g, " ").split(/[\s、。,()「」]+/).filter(Boolean);
+  if (!words.length) return { exact: [], list: [], codes };
+  const list = ERROR_CODES
+    .map(e => ({ e, s: words.map(w => scoreWord(e, w)) }))
+    .filter(x => x.s.every(v => v > 0))
+    .map(x => ({ e: x.e, s: x.s.reduce((a, b) => a + b, 0) + (POPULAR_CODES.includes(x.e.code) ? 0.5 : 0) }))
+    .sort((a, b) => b.s - a.s)
+    .map(x => x.e);
+  return { exact: [], list, codes };
+}
+
+
+/* =====================================================================
+ * 3. 保存（検索履歴とチェック状態）※保存できない環境でも動作する
+ * ===================================================================== */
+const memory = {};
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : (memory[key] ?? fallback); }
+    catch { return memory[key] ?? fallback; }
+  },
+  set(key, value) {
+    memory[key] = value;
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 保存不可：画面を閉じるまで保持 */ }
+  }
+};
+const HISTORY_KEY = "ecf-history", PROGRESS_KEY = "ecf-progress", HISTORY_MAX = 5;
+
+function getHistory() {
+  const h = store.get(HISTORY_KEY, []);
+  return Array.isArray(h) ? h.filter(c => BY_CODE.has(c)).slice(0, HISTORY_MAX) : [];
+}
+function getChecked(entry) {
+  const p = (store.get(PROGRESS_KEY, {}) || {})[entry.code];
+  return Array.isArray(p) ? p.filter(i => i >= 0 && i < entry.steps.length) : [];
+}
+function setChecked(entry, indexes) {
+  const all = { ...(store.get(PROGRESS_KEY, {}) || {}) };
+  if (indexes.length) all[entry.code] = indexes; else delete all[entry.code];
+  store.set(PROGRESS_KEY, all);
+}
+
+
+/* =====================================================================
+ * 4. 画面表示
+ * ===================================================================== */
+const $ = id => document.getElementById(id);
+const input = $("q"), suggest = $("suggest"), result = $("result"), live = $("live");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toneOf = e => "tone-" + (CATEGORIES[e.category]?.tone || "blue");
+
+const SEVERITY = { low: [1, "低"], medium: [2, "中"], high: [3, "高"] };
+const RISK = {
+  "低": [1, "この番号だけでデータが消えることは少ないですが、作業前のバックアップをおすすめします。"],
+  "中": [2, "「更新」はデータを残したまま入れ直す操作、「復元」は端末を初期化する操作です。先に「更新」を試してください。"],
+  "高": [3, "データを取り出せなくなるおそれがあります。「復元」を選ぶと端末は初期化されるため、先にバックアップの有無を確認してください。"]
+};
+const meter = n => `<span class="meter" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? "f" : ""}"></i>`).join("")}</span>`;
+const chip = c => `<button type="button" class="chip" data-code="${esc(c)}" aria-label="エラー ${esc(c)} を表示">${esc(c)}</button>`;
+const rowInner = e => `<span class="num">${esc(e.code)}</span><span class="ttl">${esc(e.title)}</span><span class="dot"></span>`;
+
+function cardHTML(e) {
+  const [sv, svText] = SEVERITY[e.severity], [rk, rkNote] = RISK[e.dataRisk];
+  const checked = getChecked(e);
+  return `
+  <article class="card ${toneOf(e)}">
+    <div class="top">
+      <h2 class="code"><span class="sr">エラー </span>${esc(e.code)}</h2>
+      <span class="badge">${esc(e.category)}</span>
+    </div>
+    <p class="title">${esc(e.title)}</p>
+    <p class="summary">${esc(e.summary)}</p>
+    <div class="facts">
+      <div class="fact"><span class="k">深刻度</span><span class="v lv${sv}">${svText}${meter(sv)}</span></div>
+      <div class="fact"><span class="k">データ消失リスク</span><span class="v lv${rk}">${esc(e.dataRisk)}${meter(rk)}</span></div>
+    </div>
+    <p class="risk-note">${rkNote}</p>
+
+    <section class="sec">
+      <h3>考えられる主な原因</h3>
+      <ul class="causes">${e.causes.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
+    </section>
+
+    <section class="sec">
+      <div class="prog-head"><h3>試すべき対処ステップ</h3><span id="count"></span></div>
+      <div class="bar" id="bar" role="progressbar" aria-label="試したステップ" aria-valuemin="0" aria-valuemax="${e.steps.length}"><b></b></div>
+      <ol class="steps">${e.steps.map((s, i) => `
+        <li><label class="step">
+          <input type="checkbox" data-step="${i}" ${checked.includes(i) ? "checked" : ""}>
+          <span class="tick" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" style="stroke-width:3.5"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+          <span class="txt">${esc(s)}</span>
+        </label></li>`).join("")}</ol>
+      <div class="after"><span id="done-msg"></span><button type="button" class="text-btn" id="reset">チェックを外す</button></div>
+    </section>
+
+    <aside class="callout">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>
+      <div><h3>修理・サポート相談の目安</h3><p>${esc(e.escalation)}</p></div>
+    </aside>
+  </article>`;
+}
+
+function updateProgress(e) {
+  const n = getChecked(e).length, total = e.steps.length;
+  $("count").textContent = `${n} / ${total} 完了`;
+  $("bar").setAttribute("aria-valuenow", n);
+  $("bar").firstElementChild.style.width = (n / total * 100) + "%";
+  $("done-msg").textContent = n === total ? "すべて試しました。直らない場合は下の目安へ。" : "";
+  $("reset").hidden = n === 0;
+}
+
+let current = null;   // 表示中のエラー
+
+function showResultArea(html, message) {
+  result.innerHTML = html;
+  document.body.classList.add("has-result");
+  live.textContent = message;
+  closeSuggest();
+  input.blur();
+  result.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function pushUrl(hash) {
+  try { if (location.hash !== hash) history.pushState(null, "", hash || location.pathname + location.search); } catch { /* 履歴操作が使えない環境 */ }
+}
+
+function openCode(code, { push = true } = {}) {
+  const e = BY_CODE.get(code);
+  if (!e) return;
+  current = e;
+  input.value = code;
+  $("clear").hidden = false;
+  showResultArea(cardHTML(e), `エラー ${code} の結果を表示しました`);
+  updateProgress(e);
+  store.set(HISTORY_KEY, [code, ...getHistory().filter(c => c !== code)].slice(0, HISTORY_MAX));
+  renderHistory();
+  if (push) pushUrl("#" + code);
+}
+
+function showList(query, list) {
+  current = null;
+  showResultArea(`<div class="card list-card"><h2>「${esc(query)}」に近い番号　${list.length}件</h2>
+    ${list.map(e => `<button type="button" class="row ${toneOf(e)}" data-code="${esc(e.code)}">${rowInner(e)}</button>`).join("")}</div>`,
+    `${list.length}件見つかりました`);
+}
+
+function showEmpty(query) {
+  current = null;
+  showResultArea(`<div class="card empty">
+    <h2>「${esc(query)}」は収録されていません</h2>
+    <p>番号をもう一度確認してください。どの番号でも、まず試したいのは次の4つです。</p>
+    <ul class="causes">
+      <li>純正ケーブルで、パソコン本体のUSBポートに直接つなぐ</li>
+      <li>パソコンと端末を再起動する</li>
+      <li>パソコンのOSと管理ソフトを最新版にする</li>
+      <li>「復元」ではなく、データが残る「更新」を選ぶ</li>
+    </ul>
+    <section class="sec"><h3>症状から探す</h3>
+      <div class="chips">${SYMPTOMS.map(s => `<button type="button" class="chip" data-symptom="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+    </section></div>`, "該当する番号はありませんでした");
+}
+
+function goHome({ push = true } = {}) {
+  current = null;
+  input.value = "";
+  $("clear").hidden = true;
+  result.innerHTML = "";
+  live.textContent = "";
+  document.body.classList.remove("has-result");
+  closeSuggest();
+  if (push) pushUrl("");
+}
+
+function renderHistory() {
+  const h = getHistory();
+  $("history").hidden = !h.length;
+  $("history-list").innerHTML = h.map(chip).join("");
+}
+
+/* ----- 入力中の候補 ----- */
+let options = [], active = -1;
+
+function closeSuggest() {
+  suggest.hidden = true; options = []; active = -1;
+  input.setAttribute("aria-expanded", "false");
+  input.removeAttribute("aria-activedescendant");
+}
+function renderSuggest() {
+  const q = input.value.trim();
+  $("clear").hidden = !input.value && !document.body.classList.contains("has-result");
+  if (!q) return closeSuggest();
+  options = search(q).list.slice(0, 8);
+  active = -1;
+  input.removeAttribute("aria-activedescendant");
+  suggest.innerHTML = options.length
+    ? options.map((e, i) => `<div class="row ${toneOf(e)}" role="option" id="opt-${i}" aria-selected="false" data-code="${esc(e.code)}">${rowInner(e)}</div>`).join("")
+    : `<p class="none">一致する番号がありません。「起動しない」などの症状でも探せます。</p>`;
+  suggest.scrollTop = 0;
+  suggest.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+}
+function moveActive(d) {
+  if (!options.length) return;
+  active = active < 0 ? (d > 0 ? 0 : options.length - 1) : (active + d + options.length) % options.length;
+  [...suggest.children].forEach((el, i) => {
+    el.classList.toggle("on", i === active);
+    el.setAttribute("aria-selected", i === active);
+    if (i === active) el.scrollIntoView({ block: "nearest" });
+  });
+  input.setAttribute("aria-activedescendant", "opt-" + active);
+}
+function submit(raw) {
+  const q = raw.trim();
+  if (!q) return;
+  const r = search(q);
+  if (r.exact.length) openCode(r.exact[0].code);
+  else if (r.list.length === 1) openCode(r.list[0].code);
+  else if (r.list.length) showList(q, r.list);
+  else showEmpty(r.codes[0] || q);
+}
+
+
+/* =====================================================================
+ * 5. 操作の受け付け
+ * ===================================================================== */
+input.addEventListener("input", renderSuggest);
+input.addEventListener("focus", () => { if (!current || input.value !== current.code) renderSuggest(); else input.select(); });
+input.addEventListener("keydown", ev => {
+  if (ev.isComposing || ev.keyCode === 229) return;   // 日本語変換中は無視
+  if (ev.key === "ArrowDown") { ev.preventDefault(); suggest.hidden ? renderSuggest() : moveActive(1); }
+  else if (ev.key === "ArrowUp") { ev.preventDefault(); moveActive(-1); }
+  else if (ev.key === "Escape" && !suggest.hidden) { ev.preventDefault(); closeSuggest(); }
+  else if (ev.key === "Tab") closeSuggest();
+});
+$("form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  if (active >= 0 && options[active]) openCode(options[active].code); else submit(input.value);
+});
+suggest.addEventListener("mousedown", ev => ev.preventDefault());   // 選択前に入力欄から外れるのを防ぐ
+document.addEventListener("pointerdown", ev => { if (!ev.target.closest("#form")) closeSuggest(); });
+$("clear").addEventListener("click", () => { goHome(); input.focus(); });
+$("history-clear").addEventListener("click", () => { store.set(HISTORY_KEY, []); renderHistory(); live.textContent = "履歴を消しました"; });
+
+document.addEventListener("click", ev => {
+  const code = ev.target.closest("[data-code]"), sym = ev.target.closest("[data-symptom]");
+  if (code) openCode(code.dataset.code);
+  else if (sym) { input.value = sym.dataset.symptom; submit(input.value); }
+  else if (ev.target.closest("#reset") && current) {
+    setChecked(current, []);
+    result.querySelectorAll("[data-step]").forEach(c => { c.checked = false; });
+    updateProgress(current);
+    result.querySelector("[data-step]").focus({ preventScroll: true });
+  }
+});
+result.addEventListener("change", ev => {
+  if (!ev.target.matches("[data-step]") || !current) return;
+  setChecked(current, [...result.querySelectorAll("[data-step]:checked")].map(c => +c.dataset.step));
+  updateProgress(current);
+});
+
+/* ブラウザの「戻る」「進む」と、番号つきURL（#4013 など）に対応 */
+function syncFromUrl() {
+  let code = "";
+  try { code = decodeURIComponent(location.hash.slice(1)); } catch { /* 不正なURLは無視 */ }
+  if (BY_CODE.has(code)) openCode(code, { push: false }); else goHome({ push: false });
+}
+window.addEventListener("popstate", syncFromUrl);
+
+$("popular").innerHTML = POPULAR_CODES.filter(c => BY_CODE.has(c)).map(chip).join("");
+renderHistory();
+syncFromUrl();
+</script>
+</body>
+</html>
